@@ -107,7 +107,7 @@ export function ProductsAdmin({ initial }: { initial: ProductWithPlans[] }) {
         >
           <div className="space-y-1">
             <Label className="text-sm">カテゴリ名</Label>
-            <Input value={name} onChange={(e) => setName(e.target.value)} required placeholder="例: 映像 / SNS / CATV / アライアンス" />
+            <Input value={name} onChange={(e) => setName(e.target.value)} required placeholder="例: 映像制作" />
           </div>
           <div className="space-y-1">
             <Label className="text-sm">説明（任意）</Label>
