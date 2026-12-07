@@ -729,12 +729,16 @@ export function NewDealDialog({ defaultCompanyId }: { defaultCompanyId?: string 
             <section className="space-y-2 rounded-lg border-2 border-zinc-200 bg-zinc-50 p-4">
               <Label className="text-sm font-bold flex items-center gap-1.5">
                 <Building2 className="h-4 w-4 text-zinc-600" />
-                どちらの会社の商談か {required}
+                登録先の会社 {required}
               </Label>
               <div className="flex gap-2">
                 {tenants.map((t) => {
                   const selected = t.id === tenantId;
-                  const isLuma = t.code === "luma";
+                  const selectedColor = t.code === "luma"
+                    ? "border-orange-500 bg-orange-500"
+                    : t.code === "reagey"
+                      ? "border-emerald-700 bg-emerald-700"
+                      : "border-violet-700 bg-violet-700";
                   return (
                     <button
                       key={t.id}
@@ -743,9 +747,7 @@ export function NewDealDialog({ defaultCompanyId }: { defaultCompanyId?: string 
                       className={cn(
                         "flex-1 rounded-md border-2 px-3 py-2.5 text-sm font-bold transition-all",
                         selected
-                          ? isLuma
-                            ? "border-orange-500 bg-orange-500 text-white shadow-sm"
-                            : "border-emerald-700 bg-emerald-700 text-white shadow-sm"
+                          ? `${selectedColor} text-white shadow-sm`
                           : "border-zinc-200 bg-white text-zinc-600 hover:border-zinc-300",
                       )}
                     >
@@ -755,7 +757,7 @@ export function NewDealDialog({ defaultCompanyId }: { defaultCompanyId?: string 
                 })}
               </div>
               <p className="text-xs text-zinc-500">
-                選んだ会社の商談一覧・KPIにのみ表示されます。企業マスタは2社で共通です。
+                選んだ会社の商談一覧・KPIにのみ表示されます。企業マスタは全社で共通です。
               </p>
             </section>
           )}

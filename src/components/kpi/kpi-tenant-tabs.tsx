@@ -18,6 +18,7 @@ import { cn } from "@/lib/utils";
 const THEME: Record<string, { active: string; dot: string }> = {
   luma: { active: "bg-orange-500 text-white shadow-sm", dot: "bg-orange-500" },
   reagey: { active: "bg-emerald-700 text-white shadow-sm", dot: "bg-emerald-700" },
+  baneisha: { active: "bg-violet-700 text-white shadow-sm", dot: "bg-violet-700" },
 };
 
 export function KpiTenantTabs({

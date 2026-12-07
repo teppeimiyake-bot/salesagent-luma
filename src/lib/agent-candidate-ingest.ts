@@ -257,7 +257,7 @@ export async function ingestApprovedCandidates(db: Db): Promise<IngestResult> {
   const ctx = currentTenant() ?? (await getRequestTenant());
   if (ctx?.crossTenant) {
     throw new Error(
-      "全社統合ビューでは取り込みできません。会社を Luma / リージー のいずれかに切り替えてから操作してください。",
+      "全社統合ビューでは取り込みできません。サイドバーで会社を選んでから操作してください。",
     );
   }
 

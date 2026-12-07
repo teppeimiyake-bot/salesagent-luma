@@ -48,7 +48,7 @@ export async function POST(req: Request) {
   const ctx = await getRequestTenant();
   if (!ctx || !ctx.tenantId) {
     return NextResponse.json(
-      { error: "追加先の会社が特定できません。サイドバーで Luma / リージー を選んでから実行してください。" },
+      { error: "追加先の会社が特定できません。サイドバーで会社を選んでから実行してください。" },
       { status: 400 },
     );
   }

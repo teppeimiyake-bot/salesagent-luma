@@ -108,13 +108,20 @@ const BRAND: Record<
     subtitle: "Sales Agent",
     tagline: "採用ブランディングの受注をつくる",
   },
-  // 全社は2社の色を混ぜる（Luma のオレンジ → リージーの緑）
+  baneisha: {
+    gradient: "from-violet-700 via-purple-600 to-indigo-600",
+    corporateName: "合同会社万映舎",
+    title: "万映舎",
+    subtitle: "Sales Agent",
+    tagline: "営業活動を支えるAI",
+  },
+  // 全社は3社の色を混ぜる
   [ALL_TENANTS_CODE]: {
-    gradient: "from-orange-500 via-amber-500 to-emerald-600",
+    gradient: "from-orange-500 via-emerald-600 to-violet-700",
     corporateName: "全社ビュー（閲覧のみ）",
-    title: "Luma",
-    subtitle: "＋ Re;Easy",
-    tagline: "2社合算の実績を見る",
+    title: "全社",
+    subtitle: "Sales Agent",
+    tagline: "全社合算の実績を見る",
   },
 };
 
@@ -137,8 +144,22 @@ const REAGEY_ACCENT: Record<string, string> = {
   "bg-yellow-600": "bg-green-600",
 };
 
+const BANEISHA_ACCENT: Record<string, string> = {
+  "text-orange-500": "text-violet-600",
+  "bg-orange-500": "bg-violet-600",
+  "text-orange-600": "text-violet-700",
+  "bg-orange-600": "bg-violet-700",
+  "text-amber-500": "text-purple-500",
+  "bg-amber-500": "bg-purple-500",
+  "text-amber-600": "text-purple-600",
+  "bg-amber-600": "bg-purple-600",
+  "text-yellow-600": "text-indigo-600",
+  "bg-yellow-600": "bg-indigo-600",
+};
+
 const accent = (cls: string, code: string) =>
-  code === "reagey" ? (REAGEY_ACCENT[cls] ?? cls) : cls;
+  code === "reagey" ? (REAGEY_ACCENT[cls] ?? cls)
+    : code === "baneisha" ? (BANEISHA_ACCENT[cls] ?? cls) : cls;
 
 export function Sidebar({
   user,

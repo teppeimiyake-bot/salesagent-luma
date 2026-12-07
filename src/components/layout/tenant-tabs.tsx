@@ -17,11 +17,12 @@ import type { MyTenant } from "@/lib/tenant-context";
 const THEME: Record<string, { activeBg: string; activeText: string; dot: string }> = {
   luma: { activeBg: "bg-orange-500", activeText: "text-white", dot: "bg-orange-500" },
   reagey: { activeBg: "bg-emerald-700", activeText: "text-white", dot: "bg-emerald-700" },
-  // 全社は2社の色を混ぜたグラデーション
+  baneisha: { activeBg: "bg-violet-700", activeText: "text-white", dot: "bg-violet-700" },
+  // 全社は3社の色を混ぜたグラデーション
   __all__: {
-    activeBg: "bg-gradient-to-r from-orange-500 to-emerald-600",
+    activeBg: "bg-gradient-to-r from-orange-500 via-emerald-600 to-violet-700",
     activeText: "text-white",
-    dot: "bg-gradient-to-r from-orange-500 to-emerald-600",
+    dot: "bg-gradient-to-r from-orange-500 via-emerald-600 to-violet-700",
   },
 };
 
@@ -84,7 +85,7 @@ export function TenantTabs({
       <div className="flex gap-1 rounded-lg bg-zinc-100 p-1">
         {tabs.map((t) => {
           const active = t.code === activeCode;
-          const theme = THEME[t.code] ?? THEME.__all__;
+          const theme = THEME[t.code] ?? THEME.luma;
           return (
             <button
               key={t.code}

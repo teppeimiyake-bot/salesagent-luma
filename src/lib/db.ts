@@ -186,7 +186,7 @@ export const prisma = basePrisma.$extends({
           if (!READ_OPS.has(operation) && !UNIQUE_READ_OPS.has(operation)) {
             throw new Error(
               `全社統合ビューでは書き込みできません（${model}.${operation}）。` +
-                `会社を Luma / リージー のいずれかに切り替えてから操作してください。`,
+                `サイドバーで操作先の会社を選んでから実行してください。`,
             );
           }
           return query(args);
