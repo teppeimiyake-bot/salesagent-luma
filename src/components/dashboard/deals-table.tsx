@@ -33,7 +33,7 @@ type DealRow = {
   leadSource?: { id: string; name: string } | null;
   company: { id: string; name: string; industry: string | null; logoUrl?: string | null; logoColor?: string | null };
   owner: { id: string; name: string; avatarColor: string | null } | null;
-  products: Array<DealProductLite & { id: string; yomiStatus: string | null }>;
+  products: Array<DealProductLite & { id: string; yomiStatus: string | null; monthlyFee?: number | null }>;
   _count?: { tasks: number };
 };
 
@@ -174,6 +174,7 @@ export function DealsTable({
                           productName: p.productName,
                           yomiStatus: p.yomiStatus,
                           amount: p.amount,
+                          monthlyFee: p.monthlyFee,
                         }))}
                       />
                     )}

@@ -603,6 +603,9 @@ model DealProduct {
   planProposals String[] @default([]) @map("plan_proposals")
   probability  Int      @default(0)
   amount       Int?     // 提案金額（円）
+  monthlyFee         Int? @map("monthly_fee")
+  contractMonths     Int? @map("contract_months")
+  contractStartMonth Int? @map("contract_start_month") // 営業支援の売上開始年月（YYYYMM）
   yomiStatus   String?  @map("yomi_status")  // 受注/Aヨミ/Bヨミ/Cヨミ/ネタ/NG
   ownerUserId  String?  @map("owner_user_id")  // プロダクトごとに担当者が違う場合
   notes        String?  @db.Text

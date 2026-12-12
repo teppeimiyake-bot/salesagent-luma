@@ -177,6 +177,7 @@ export default async function KpiPage({
       <div className="flex-1 overflow-y-auto p-6 space-y-5 bg-zinc-50">
         {/* 年間KGI / 四半期KPI / 月次KPI を一画面で俯瞰 */}
         <KpiHierarchyView
+          salesTenantId={selectedTenant.code === "reagey" ? selectedTenant.id : null}
           data={hierarchy}
           year={year}
           fiscalStartMonth={startMonth}

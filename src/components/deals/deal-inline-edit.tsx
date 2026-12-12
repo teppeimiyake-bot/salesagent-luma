@@ -14,6 +14,7 @@ import { dueState } from "@/lib/due-date";
 export { dueState };
 
 type ProductLite = {
+  monthlyFee?: number | null;
   id: string;
   productName: string;
   yomiStatus: string | null;
@@ -146,7 +147,7 @@ export function DealInlineEdit({
               </select>
               <AmountInput
                 value={p.amount}
-                disabled={pending}
+                disabled={pending || p.monthlyFee != null}
                 onCommit={(v) => patchDealProduct(p.id, { amount: v })}
               />
             </span>

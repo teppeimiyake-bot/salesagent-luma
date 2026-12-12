@@ -399,6 +399,9 @@ async function loadWonDealsForRevenue(userId?: string) {
           productName: true,
           planName: true,
           amount: true,
+          monthlyFee: true,
+          contractMonths: true,
+          contractStartMonth: true,
           yomiStatus: true,
           probability: true,
           product: { select: { name: true, category: true } },
@@ -448,6 +451,9 @@ function dealRevenueEntries(
         productName: p.productName,
         planName: p.planName,
         amount: p.amount,
+        monthlyFee: p.monthlyFee,
+        contractMonths: p.contractMonths,
+        contractStartMonth: p.contractStartMonth,
         yomiStatus: p.yomiStatus,
         product: p.product,
         recurring: p.recurringBillings[0] ?? null,
@@ -668,6 +674,9 @@ export async function getGoalsHierarchy(fy: number, userId?: string) {
 
 /** 受注企業カードのインライン編集用：DealProduct 1件分の編集可能フィールド */
 export type WonDealEditableProduct = {
+  monthlyFee: number | null;
+  contractMonths: number | null;
+  contractStartMonth: number | null;
   id: string;
   productId: string | null;
   productName: string;
@@ -773,6 +782,9 @@ export async function getMonthlyWonDealsByPeriod(
             productName: p.productName,
             planName: p.planName,
             amount: p.amount,
+            monthlyFee: p.monthlyFee,
+            contractMonths: p.contractMonths,
+            contractStartMonth: p.contractStartMonth,
             yomiStatus: p.yomiStatus,
             probability: p.probability,
           })),

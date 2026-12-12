@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { probabilityToYomi, YOMI_TO_PROBABILITY } from "@/lib/deal-aggregations";
 import { getCurrentPermission, hasPermission, getSession } from "@/lib/auth";
@@ -8,6 +9,7 @@ import { generateContractDraft, isAPlusYomi } from "@/lib/contract-generate";
 import { syncWonProductToPayments } from "@/lib/payment-sync";
 import { syncWonProductToPm } from "@/lib/pm-sync";
 import { isWonYomi } from "@/lib/yomi-status";
+import { emptyTerms } from "@/lib/sales-support-pricing";
 import { getRequestTenant, runWithTenant } from "@/lib/tenant-context";
 
 const updateSchema = z.object({
@@ -70,12 +72,18 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
   // 契約書 自動生成トリガー判定用に、更新前の yomiStatus を控える。
   const before = await prisma.dealProduct.findUnique({
     where: { id },
-    select: { yomiStatus: true },
+    select: { yomiStatus: true, productName: true, monthlyFee: true },
   });
   const prevYomi = before?.yomiStatus ?? null;
+  if (!before) return NextResponse.json({ error: "商材が見つかりません" }, { status: 404 });
+  const changedProduct = data.productName !== undefined && before.productName !== data.productName;
+  if (!changedProduct && data.amount !== undefined && before.monthlyFee !== null) {
+    return NextResponse.json({ error: "月額と契約月数から契約金額を編集してください" }, { status: 409 });
+  }
 
   const updated = await prisma.dealProduct.update({
-    where: { id },
+    where: { id, ...(data.productName !== undefined ? { productName: before.productName } : {}),
+      ...(data.amount !== undefined && !changedProduct ? { monthlyFee: null } : {}) },
     data: {
       productId: data.productId,
       productName: data.productName,
@@ -83,6 +91,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
       ...(data.planProposals !== undefined ? { planProposals: data.planProposals } : {}),
       probability,
       amount: data.amount,
+      ...(changedProduct ? emptyTerms : {}),
       yomiStatus,
       ownerUserId: data.ownerUserId,
       notes: data.notes,
@@ -91,7 +100,11 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
       owner: { select: { id: true, name: true, avatarColor: true } },
       product: { select: { id: true, name: true } },
     },
+  }).catch((e: unknown) => {
+    if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2025") return null;
+    throw e;
   });
+  if (!updated) return NextResponse.json({ error: "商材の状態が変更されました。再読み込みしてください" }, { status: 409 });
 
   // 自動セット：yomiStatus を「受注」に変更し、親Dealにまだ contractDate が無い場合は本日付をセット。
   // KPI実績は contractDate ベースで集計するため、運用負荷を下げるためのデフォルト動作。

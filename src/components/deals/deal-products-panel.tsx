@@ -23,6 +23,8 @@ import {
 } from "@/components/ui/dialog";
 import { Plus, Trash2, Package, Layers, X, Film, Check } from "lucide-react";
 import { formatJPY } from "@/lib/utils";
+import { SALES_SUPPORT, type SalesPrice } from "@/lib/sales-support-pricing";
+import { SalesSupportPrice, SalesSupportFields, newMonthlyDraft, readMonthlyDraft } from "./sales-support-price";
 import {
   YOMI_OPTIONS,
   YOMI_TO_PROBABILITY,
@@ -58,7 +60,7 @@ function isVideoProduct(productName: string, products: ProductMaster[], productI
   return p?.name === "映像" || p?.category === "映像";
 }
 
-export type DealProductRow = {
+export type DealProductRow = SalesPrice & {
   id: string;
   productId: string | null;
   productName: string;
@@ -75,6 +77,7 @@ export type DealProductRow = {
 
 export function DealProductsPanel({
   dealId,
+  salesTenantId,
   initial,
   products,
   planProposalMasters,
@@ -82,6 +85,7 @@ export function DealProductsPanel({
   isAdmin = false,
 }: {
   dealId: string;
+  salesTenantId: string | null;
   initial: DealProductRow[];
   /** 後方互換：商談主担当に一本化したためプロダクト側の担当者選択は廃止。プロパティは受け取るが未使用。 */
   users?: SalesUser[];
@@ -93,6 +97,7 @@ export function DealProductsPanel({
   const router = useRouter();
   const [pending, start] = useTransition();
   const [items, setItems] = useState<DealProductRow[]>(initial);
+  const [saveError, setSaveError] = useState("");
 
   const aggregates = (() => {
     const lite: DealProductLite[] = items.map((i) => ({
@@ -118,15 +123,17 @@ export function DealProductsPanel({
     payload: Record<string, unknown>,
     apiPayload?: Record<string, unknown>,
   ) {
-    // 楽観的更新
-    setItems((prev) => prev.map((i) => (i.id === row.id ? { ...i, ...payload } : i)));
     start(async () => {
-      await fetch(`/api/deal-products/${row.id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(apiPayload ?? payload),
-      });
-      router.refresh();
+      setSaveError("");
+      try {
+        const res = await fetch(`/api/deal-products/${row.id}`, {
+          method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(apiPayload ?? payload),
+        });
+        const result = await res.json();
+        if (!res.ok) throw new Error(result.error ?? "保存に失敗しました");
+        setItems((prev) => prev.map((i) => i.id === row.id ? result.dealProduct : i));
+        router.refresh();
+      } catch (error) { setSaveError(error instanceof Error ? error.message : "保存に失敗しました"); }
     });
   }
 
@@ -153,6 +160,7 @@ export function DealProductsPanel({
           {canEdit && (
             <div className="ml-auto">
               <AddProductDialog
+                salesTenantId={salesTenantId}
                 dealId={dealId}
                 products={products}
                 planProposalMasters={planProposalMasters}
@@ -167,6 +175,7 @@ export function DealProductsPanel({
         </CardTitle>
       </CardHeader>
       <CardContent className="px-0 space-y-0">
+        {saveError && <p role="alert" className="px-5 text-xs text-red-600">{saveError}</p>}
         {/* 合計サマリー（左寄せ・横スクロール不要） */}
         {items.length > 0 && (
           <div className="px-5 py-3 border-b border-zinc-200 bg-gradient-to-r from-orange-50/50 to-amber-50/30 flex flex-wrap items-center gap-x-6 gap-y-2">
@@ -198,6 +207,11 @@ export function DealProductsPanel({
               <tbody className="divide-y divide-zinc-100">
                 {items.map((row) => (
                   <ProductRow
+                    salesTenantId={salesTenantId}
+                    onPriceSaved={(price) => {
+                      setItems((prev) => prev.map((i) => i.id === row.id ? { ...i, ...price } : i));
+                      router.refresh();
+                    }}
                     key={row.id}
                     row={row}
                     products={products}
@@ -220,6 +234,8 @@ export function DealProductsPanel({
 
 function ProductRow({
   row,
+  salesTenantId,
+  onPriceSaved,
   products,
   planProposalMasters,
   canEdit,
@@ -229,6 +245,8 @@ function ProductRow({
   onDelete,
 }: {
   row: DealProductRow;
+  salesTenantId: string | null;
+  onPriceSaved: (price: SalesPrice) => void;
   products: ProductMaster[];
   planProposalMasters: PlanProposalMaster[];
   canEdit: boolean;
@@ -297,7 +315,7 @@ function ProductRow({
                 const plan = product.plans.find((pl) => pl.name === v);
                 const payload: Record<string, unknown> = { planName: v };
                 // プラン変更時、提案金額が未入力ならプランの basePrice を自動入力（ユーザー入力済みなら尊重）
-                if (plan?.basePrice != null && (row.amount == null || row.amount === 0)) {
+                if (row.monthlyFee == null && plan?.basePrice != null && (row.amount == null || row.amount === 0)) {
                   payload.amount = plan.basePrice;
                 }
                 onPatch(payload);
@@ -396,7 +414,9 @@ function ProductRow({
         )}
       </td>
       <td className="py-2 px-2 text-right">
-        {canEdit ? (
+        {salesTenantId && row.productName === SALES_SUPPORT ? (
+          <SalesSupportPrice price={row} productId={row.id} tenantId={salesTenantId} editable={canEdit} onSaved={onPriceSaved} />
+        ) : canEdit ? (
           <AmountInput
             value={row.amount}
             disabled={pending}
@@ -588,12 +608,14 @@ function PlanProposalPicker({
 
 function AddProductDialog({
   dealId,
+  salesTenantId,
   products,
   planProposalMasters,
   isAdmin,
   onAdded,
 }: {
   dealId: string;
+  salesTenantId: string | null;
   products: ProductMaster[];
   planProposalMasters: PlanProposalMaster[];
   isAdmin: boolean;
@@ -606,6 +628,8 @@ function AddProductDialog({
   const [yomiStatus, setYomiStatus] = useState<string>("Cヨミ");
   const [amount, setAmount] = useState("");
   const [amountTouched, setAmountTouched] = useState(false);
+  const [draft, setDraft] = useState(newMonthlyDraft);
+  const [submitError, setSubmitError] = useState("");
   const [planProposals, setPlanProposals] = useState<string[]>([]);
   const [loading, setLoading] = useState(false);
   // 新規カテゴリ追加（admin限定）
@@ -615,6 +639,9 @@ function AddProductDialog({
   const [createError, setCreateError] = useState<string | null>(null);
 
   const product = products.find((p) => p.id === productId);
+  const salesPricing = !!salesTenantId && product?.name === SALES_SUPPORT;
+  const monthly = salesPricing && draft.enabled;
+  const terms = monthly ? readMonthlyDraft(draft) : null;
   const isVideo = !!product && isVideoProduct(product.name, products, product.id);
 
   function selectPlan(name: string) {
@@ -651,7 +678,8 @@ function AddProductDialog({
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (!product) return;
+    if (!product || (monthly && !terms)) return;
+    setSubmitError("");
     setLoading(true);
     const res = await fetch(`/api/deals/${dealId}/products`, {
       method: "POST",
@@ -663,6 +691,7 @@ function AddProductDialog({
         planProposals: isVideo ? planProposals : [],
         probability: YOMI_TO_PROBABILITY[yomiStatus] ?? 0,
         amount: amount ? Number(amount) : null,
+        ...(terms ? { monthlyContract: terms, tenantId: salesTenantId } : {}),
         yomiStatus,
       }),
     });
@@ -678,6 +707,9 @@ function AddProductDialog({
         planProposals: dp.planProposals ?? [],
         probability: dp.probability,
         amount: dp.amount,
+        monthlyFee: dp.monthlyFee,
+        contractMonths: dp.contractMonths,
+        contractStartMonth: dp.contractStartMonth,
         yomiStatus: dp.yomiStatus,
         ownerUserId: dp.ownerUserId,
         notes: dp.notes,
@@ -688,11 +720,12 @@ function AddProductDialog({
       setProductId("");
       setPlanName("");
       setYomiStatus("Cヨミ");
+      setDraft(newMonthlyDraft);
       setAmount("");
       setAmountTouched(false);
       setPlanProposals([]);
       onAdded(newRow);
-    }
+    } else setSubmitError("商材を追加できませんでした。入力内容を確認してください。");
   }
 
   return (
@@ -719,6 +752,7 @@ function AddProductDialog({
                   return;
                 }
                 setProductId(v);
+                setDraft(newMonthlyDraft);
                 setPlanName("");
                 setAmount("");
                 setAmountTouched(false);
@@ -842,6 +876,8 @@ function AddProductDialog({
           )}
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1">
+              {salesPricing ? <SalesSupportFields draft={draft} onChange={setDraft} fixed={amount}
+                onFixed={(v) => { setAmount(v); setAmountTouched(true); }} /> : <>
               <Label className="text-xs inline-flex items-center gap-1">
                 提案金額（円）
                 {planName &&
@@ -860,13 +896,15 @@ function AddProductDialog({
                   setAmountTouched(true);
                 }}
               />
+              </>}
             </div>
           </div>
+          {submitError && <p role="alert" className="text-xs text-red-600">{submitError}</p>}
           <div className="flex justify-end gap-2 pt-2">
             <Button type="button" variant="ghost" onClick={() => setOpen(false)}>
               キャンセル
             </Button>
-            <Button type="submit" variant="primary" disabled={loading || !productId}>
+            <Button type="submit" variant="primary" disabled={loading || !productId || (monthly && !terms)}>
               {loading ? "追加中..." : "追加"}
             </Button>
           </div>

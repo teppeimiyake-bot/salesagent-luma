@@ -83,7 +83,7 @@ export default async function TodosPage({
             company: true,
             owner: { select: { id: true, name: true, avatarColor: true } },
             products: {
-              select: { id: true, productName: true, yomiStatus: true, amount: true },
+              select: { id: true, productName: true, yomiStatus: true, amount: true, monthlyFee: true },
               orderBy: { amount: "desc" },
             },
           },
@@ -111,7 +111,7 @@ export default async function TodosPage({
         company: true,
         owner: { select: { id: true, name: true, avatarColor: true } },
         products: {
-          select: { id: true, productName: true, yomiStatus: true, amount: true },
+          select: { id: true, productName: true, yomiStatus: true, amount: true, monthlyFee: true },
           orderBy: { amount: "desc" },
         },
       },
@@ -144,6 +144,7 @@ export default async function TodosPage({
         productName: p.productName,
         yomiStatus: p.yomiStatus,
         amount: p.amount,
+        monthlyFee: p.monthlyFee,
       })),
       company: { name: t.deal.company.name },
       owner: t.deal.owner,
@@ -170,6 +171,7 @@ export default async function TodosPage({
             productName: p.productName,
             yomiStatus: p.yomiStatus,
             amount: p.amount,
+            monthlyFee: p.monthlyFee,
           })),
           company: { name: d.company.name },
           owner: d.owner,

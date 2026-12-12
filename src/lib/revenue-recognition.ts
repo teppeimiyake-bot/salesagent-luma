@@ -13,6 +13,7 @@
  * queries.ts 側（getRevenueEntries）が担当する。
  */
 import { categoryFromDealProduct, type ProductCategory } from "@/lib/product-categories";
+import { SALES_SUPPORT } from "@/lib/sales-support-pricing";
 
 /** SNS初期費用の既定値（税抜10万円）。契約に個別の初期費用が記録されていればそちらが優先。 */
 export const SNS_DEFAULT_INITIAL_FEE = 100_000;
@@ -72,6 +73,9 @@ export type RevenueSourceProduct = {
   productName: string;
   planName?: string | null;
   amount: number | null;
+  monthlyFee?: number | null;
+  contractMonths?: number | null;
+  contractStartMonth?: number | null;
   yomiStatus?: string | null;
   product?: { name?: string | null; category?: string | null } | null;
   /** 入金管理（定期）の契約条件。最新1件を渡す。 */
@@ -105,7 +109,7 @@ export function revenueCategory(p: RevenueSourceProduct): ProductCategory | null
 
 /** SNS（継続課金）として月次按分する商材か */
 export function isRecurringProduct(p: RevenueSourceProduct): boolean {
-  return revenueCategory(p) === "SNS";
+  return (p.productName === SALES_SUPPORT && p.contractStartMonth != null) || revenueCategory(p) === "SNS";
 }
 
 /** SNS契約の計上条件（開始月・月数・初期費用・月額） */
@@ -135,6 +139,10 @@ export function recurringPlan(
   p: RevenueSourceProduct,
   bookedDate: Date | null,
 ): RecurringPlan | null {
+  if (p.productName === SALES_SUPPORT && p.contractStartMonth != null && p.contractMonths != null && p.monthlyFee != null) {
+    return { startYm: p.contractStartMonth, months: p.contractMonths, monthlyFee: p.monthlyFee,
+      initialFee: 0, monthlyFeeDerived: false, derivedTotal: null };
+  }
   const startSrc = p.recurring?.startDate ?? p.production?.serviceStartMonth ?? bookedDate;
   if (!startSrc) return null;
   const startYm = toYearMonth(startSrc);
@@ -194,7 +202,7 @@ export function revenueEntries(
       kind: "recurring" as const,
       monthIndex: i + 1,
       totalMonths: plan.months,
-      includesInitialFee: i === 0,
+      includesInitialFee: i === 0 && plan.initialFee > 0,
     }));
   }
 

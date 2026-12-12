@@ -59,6 +59,7 @@ type Hierarchy = {
 
 export function KpiHierarchyView({
   data,
+  salesTenantId,
   year, // 会計年度（FY2026 → 2026）
   fiscalStartMonth, // 会計年度の開始月（Luma=6 / リージー=1）
   isOrgView,
@@ -67,6 +68,7 @@ export function KpiHierarchyView({
   canEditProducts = false,
 }: {
   data: Hierarchy;
+  salesTenantId: string | null;
   year: number;
   fiscalStartMonth: number;
   isOrgView: boolean;
@@ -119,6 +121,7 @@ export function KpiHierarchyView({
           <strong className="font-bold">映像・CATV・アライアンスは受注計上日の月に全額</strong>、
           <strong className="font-bold">SNSは契約期間中の各月（初月＝初期費用＋月額／2ヶ月目以降＝月額）</strong>
           に分けて計上します。
+          {salesTenantId && " 営業支援の月額契約は、売上開始月から契約月数分を毎月計上します。"}
         </span>
         <span className="text-emerald-700/70">
           （SNSの契約期間・初期費用・月額は入金管理〈定期〉／PMの提供開始・終了月を参照。未登録なら受注月から6ヶ月・初期費用10万円で計算）
@@ -279,7 +282,7 @@ export function KpiHierarchyView({
 
           {/* 月次セルグリッド（クリックで受注企業カードを表示） */}
           <p className="mt-5 mb-2 text-[11px] text-zinc-500">
-            月をクリックすると、その月に売上が計上される企業と商材を確認できます（SNSは月次按分）。
+            月をクリックすると、その月に売上が計上される企業と商材を確認できます。
           </p>
           <div className="grid grid-cols-3 sm:grid-cols-4 lg:grid-cols-6 gap-2">
             {data.months.map((m, idx) => {
@@ -337,7 +340,7 @@ export function KpiHierarchyView({
             </DialogTitle>
             <DialogDescription>
               {selectedMonth
-                ? `計上 ${selectedCards.length}件 ／ 売上 ${formatJPY(selectedMonth.wonAmount)}（SNSは月次按分）`
+                ? `計上 ${selectedCards.length}件 ／ 売上 ${formatJPY(selectedMonth.wonAmount)}`
                 : ""}
             </DialogDescription>
           </DialogHeader>
@@ -351,6 +354,7 @@ export function KpiHierarchyView({
             <ul className="space-y-2.5">
               {selectedCards.map((c) => (
                 <WonCardItem
+                  salesTenantId={salesTenantId}
                   key={c.dealId}
                   card={c}
                   productMasters={productMasters}
@@ -372,10 +376,12 @@ export function KpiHierarchyView({
  */
 function WonCardItem({
   card,
+  salesTenantId,
   productMasters,
   canEditProducts,
 }: {
   card: WonDealCard;
+  salesTenantId: string | null;
   productMasters: KpiProductMaster[];
   canEditProducts: boolean;
 }) {
@@ -397,7 +403,7 @@ function WonCardItem({
           <p className="font-semibold text-sm text-zinc-800 truncate">{card.companyName}</p>
           {card.hasRecurring && (
             <Badge variant="secondary" className="text-[10px] shrink-0">
-              SNS月次
+              月額契約
             </Badge>
           )}
         </div>
@@ -426,8 +432,7 @@ function WonCardItem({
       {/* SNS（継続課金）は計上月が契約期間で決まるため、受注計上日を動かしてもこの月からは動かない。 */}
       {card.hasRecurring && (
         <p className="mt-2 text-[10px] text-zinc-500">
-          SNSはこの月の月額（初月は＋初期費用）を計上しています。計上月は入金管理〈定期〉の契約開始・終了月
-          （未登録ならPMの提供開始・終了月／受注月から6ヶ月）に従います。
+          契約期間中の当月分を表示しています。
         </p>
       )}
 
@@ -443,13 +448,14 @@ function WonCardItem({
 
       {canEditProducts && (
         <WonDealProductEditor
+          salesTenantId={salesTenantId}
           dealId={card.dealId}
           initial={card.editableProducts}
           products={productMasters}
           canEdit={canEditProducts}
           // SNSカードの表示額は「その月の月額」なので、受注金額合計での楽観更新は使わない
           // （編集後は router.refresh() でサーバーの按分計算に同期される）
-          onLocalWonAmountChange={card.hasRecurring ? undefined : setLocalWon}
+          onLocalWonAmountChange={card.hasRecurring || card.editableProducts.some(p => p.monthlyFee != null) ? undefined : setLocalWon}
         />
       )}
     </li>

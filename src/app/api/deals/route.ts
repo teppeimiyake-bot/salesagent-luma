@@ -4,7 +4,8 @@ import { prisma } from "@/lib/db";
 import { DealStatus } from "@prisma/client";
 import { probabilityToYomi } from "@/lib/deal-aggregations";
 import { buildDealTitle } from "@/lib/deal-title";
-import { runAsUserTenant } from "@/lib/tenant-context";
+import { getRequestTenant, runAsUserTenant } from "@/lib/tenant-context";
+import { SALES_SUPPORT, contractPrice, monthlyContractSchema } from "@/lib/sales-support-pricing";
 
 export async function GET(req: Request) {
   const url = new URL(req.url);
@@ -71,6 +72,7 @@ const createSchema = z.object({
       planName: z.string().nullable().optional(),
       probability: z.number().int().min(0).max(100).optional(),
       amount: z.number().int().nullable().optional(),
+      monthlyContract: monthlyContractSchema.optional(),
       yomiStatus: z.string().nullable().optional(),
       ownerUserId: z.string().uuid().nullable().optional(),
     })
@@ -85,6 +87,17 @@ export async function POST(req: Request) {
   }
   const data = parsed.data;
   const { initialProduct, tenantId: selectedTenantId, ...dealData } = data;
+  if (initialProduct?.monthlyContract) {
+    const tenantId = selectedTenantId ?? (await getRequestTenant())?.tenantId;
+    if (!tenantId) return NextResponse.json({ error: "登録先の会社を選択してください" }, { status: 400 });
+    const response = await runAsUserTenant(tenantId, async (ctx) => {
+      if (ctx.code !== "reagey" || initialProduct.productName !== SALES_SUPPORT) {
+        return NextResponse.json({ error: "リージーの営業支援で指定してください" }, { status: 400 });
+      }
+      return NextResponse.json({ deal: await createDeal(dealData, initialProduct) });
+    }, { requireWrite: true });
+    return response ?? NextResponse.json({ error: "編集権限がありません" }, { status: 403 });
+  }
 
   // 登録先の会社が明示指定された場合は、そのテナントのコンテキストで作成する。
   // runAsUserTenant がログインユーザーの所属を検証し、所属外なら null を返す。
@@ -155,6 +168,7 @@ async function createDeal(
                 planName: initialProduct.planName ?? null,
                 probability: initialProduct.probability ?? 20,
                 amount: initialProduct.amount ?? null,
+                ...(initialProduct.monthlyContract ? contractPrice(initialProduct.monthlyContract) : {}),
                 yomiStatus:
                   initialProduct.yomiStatus ??
                   (initialProduct.probability != null

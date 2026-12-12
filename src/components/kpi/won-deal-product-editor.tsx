@@ -27,6 +27,8 @@ import {
 } from "@/components/ui/select";
 import { Plus, Trash2, Package, Check, X, Loader2 } from "lucide-react";
 import { formatJPY } from "@/lib/utils";
+import { SALES_SUPPORT, type SalesPrice } from "@/lib/sales-support-pricing";
+import { SalesSupportPrice, SalesSupportFields, newMonthlyDraft, readMonthlyDraft } from "@/components/deals/sales-support-price";
 import {
   YOMI_OPTIONS,
   YOMI_TO_PROBABILITY,
@@ -52,12 +54,14 @@ type Row = WonDealEditableProduct;
 
 export function WonDealProductEditor({
   dealId,
+  salesTenantId,
   initial,
   products,
   canEdit,
   onLocalWonAmountChange,
 }: {
   dealId: string;
+  salesTenantId: string | null;
   initial: Row[];
   products: KpiProductMaster[];
   canEdit: boolean;
@@ -132,6 +136,11 @@ export function WonDealProductEditor({
         )}
         {items.map((row) => (
           <EditableRow
+            salesTenantId={salesTenantId}
+            onPriceSaved={(price) => {
+              setItems((prev) => prev.map((i) => i.id === row.id ? { ...i, ...price } : i));
+              router.refresh();
+            }}
             key={row.id}
             row={row}
             products={products}
@@ -145,6 +154,7 @@ export function WonDealProductEditor({
       {/* 追加フォーム */}
       {adding && (
         <AddRow
+          salesTenantId={salesTenantId}
           dealId={dealId}
           products={products}
           pending={pending}
@@ -164,12 +174,16 @@ export function WonDealProductEditor({
 
 function EditableRow({
   row,
+  salesTenantId,
+  onPriceSaved,
   products,
   pending,
   onPatch,
   onDelete,
 }: {
   row: Row;
+  salesTenantId: string | null;
+  onPriceSaved: (price: SalesPrice) => void;
   products: KpiProductMaster[];
   pending: boolean;
   onPatch: (optimistic: Partial<Row>, apiPayload: Record<string, unknown>) => void;
@@ -225,7 +239,7 @@ function EditableRow({
           const optimistic: Partial<Row> = { planName: v };
           const api: Record<string, unknown> = { planName: v };
           // 金額未入力ならプランの basePrice を自動セット（既存パネルと同じ挙動）
-          if (plan?.basePrice != null && (row.amount == null || row.amount === 0)) {
+          if (row.monthlyFee == null && plan?.basePrice != null && (row.amount == null || row.amount === 0)) {
             optimistic.amount = plan.basePrice;
             api.amount = plan.basePrice;
           }
@@ -304,13 +318,15 @@ function EditableRow({
       </Select>
 
       {/* 金額 */}
-      <AmountInput
+      {salesTenantId && row.productName === SALES_SUPPORT ? (
+        <SalesSupportPrice price={row} productId={row.id} tenantId={salesTenantId} editable onSaved={onPriceSaved} />
+      ) : <AmountInput
         value={row.amount}
         disabled={pending}
         onCommit={(v) => {
           if (v !== row.amount) onPatch({ amount: v }, { amount: v });
         }}
-      />
+      />}
 
       {/* 削除 */}
       <Button
@@ -330,12 +346,14 @@ function EditableRow({
 
 function AddRow({
   dealId,
+  salesTenantId,
   products,
   pending,
   onCancel,
   onAdded,
 }: {
   dealId: string;
+  salesTenantId: string | null;
   products: KpiProductMaster[];
   pending: boolean;
   onCancel: () => void;
@@ -346,10 +364,14 @@ function AddRow({
   const [yomiStatus, setYomiStatus] = useState<string>("受注");
   const [amount, setAmount] = useState("");
   const [amountTouched, setAmountTouched] = useState(false);
+  const [draft, setDraft] = useState(newMonthlyDraft);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const product = products.find((p) => p.id === productId);
+  const salesPricing = !!salesTenantId && product?.name === SALES_SUPPORT;
+  const monthly = salesPricing && draft.enabled;
+  const terms = monthly ? readMonthlyDraft(draft) : null;
 
   function selectPlan(name: string) {
     setPlanName(name);
@@ -360,7 +382,7 @@ function AddRow({
   }
 
   async function submit() {
-    if (!product) return;
+    if (!product || (monthly && !terms)) return;
     setLoading(true);
     setError(null);
     const res = await fetch(`/api/deals/${dealId}/products`, {
@@ -372,6 +394,8 @@ function AddRow({
         planName: planName || null,
         probability: YOMI_TO_PROBABILITY[yomiStatus] ?? 0,
         amount: amount ? Number(amount) : null,
+        ...(salesTenantId ? { tenantId: salesTenantId } : {}),
+        ...(terms ? { monthlyContract: terms } : {}),
         yomiStatus,
       }),
     });
@@ -389,6 +413,9 @@ function AddRow({
       productName: dp.productName,
       planName: dp.planName,
       amount: dp.amount,
+      monthlyFee: dp.monthlyFee,
+      contractMonths: dp.contractMonths,
+      contractStartMonth: dp.contractStartMonth,
       yomiStatus: dp.yomiStatus,
       probability: dp.probability,
     });
@@ -403,6 +430,7 @@ function AddRow({
             value={productId}
             onValueChange={(v) => {
               setProductId(v);
+              setDraft(newMonthlyDraft);
               setPlanName("");
               setAmount("");
               setAmountTouched(false);
@@ -456,6 +484,8 @@ function AddRow({
           </Select>
         </div>
         <div className="space-y-0.5">
+          {salesPricing ? <SalesSupportFields draft={draft} onChange={setDraft} fixed={amount}
+            onFixed={(v) => { setAmount(v); setAmountTouched(true); }} /> : <>
           <Label className="text-[10px]">金額（円）</Label>
           <Input
             type="number"
@@ -468,6 +498,7 @@ function AddRow({
             }}
             className="h-8 text-xs text-right tabular-nums"
           />
+          </>}
         </div>
       </div>
       {error && <p className="text-[11px] text-red-600">{error}</p>}
@@ -482,7 +513,7 @@ function AddRow({
           variant="primary"
           className="h-7 text-xs"
           onClick={submit}
-          disabled={loading || pending || !productId}
+          disabled={loading || pending || !productId || (monthly && !terms)}
         >
           {loading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />}
           追加

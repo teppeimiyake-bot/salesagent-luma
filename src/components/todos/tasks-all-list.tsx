@@ -18,6 +18,7 @@ import { stripYomiPrefix } from "@/lib/yomi-status";
 import { NextActionInput } from "@/components/deals/next-action-input";
 
 type DealProductLite = {
+  monthlyFee: number | null;
   id: string;
   productName: string;
   yomiStatus: string | null;
@@ -372,7 +373,7 @@ export function TasksAllList({ tasks }: { tasks: Task[] }) {
                         </select>
                         <AmountInput
                           value={p.amount}
-                          disabled={pending}
+                          disabled={pending || p.monthlyFee != null}
                           onCommit={(v) => changeAmount(p.id, v)}
                         />
                       </span>

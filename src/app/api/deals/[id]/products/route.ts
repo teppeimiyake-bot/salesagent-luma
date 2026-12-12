@@ -5,7 +5,8 @@ import { probabilityToYomi, YOMI_TO_PROBABILITY } from "@/lib/deal-aggregations"
 import { getCurrentPermission, hasPermission } from "@/lib/auth";
 import { stripYomiPrefix, isWonYomi } from "@/lib/yomi-status";
 import { syncWonProductToPayments } from "@/lib/payment-sync";
-import { getRequestTenant, runWithTenant } from "@/lib/tenant-context";
+import { currentTenant, getRequestTenant, runAsUserTenant, runWithTenant } from "@/lib/tenant-context";
+import { SALES_SUPPORT, contractPrice, monthlyContractSchema } from "@/lib/sales-support-pricing";
 
 /**
  * yomiStatus（接頭辞付き含む）から確度% を引く。不明なら null。
@@ -29,6 +30,8 @@ const createSchema = z.object({
   planProposals: z.array(z.string().min(1)).optional(),
   probability: z.number().int().min(0).max(100).optional(),
   amount: z.number().int().nullable().optional(),
+  monthlyContract: monthlyContractSchema.optional(),
+  tenantId: z.string().uuid().optional(),
   yomiStatus: z.string().nullable().optional(),
   ownerUserId: z.string().uuid().nullable().optional(),
   notes: z.string().nullable().optional(),
@@ -49,6 +52,18 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     );
   }
   const data = parsed.data;
+  if (data.tenantId) {
+    const response = await runAsUserTenant(data.tenantId, () => createProduct(dealId, data), { requireWrite: true });
+    return response ?? NextResponse.json({ error: "編集権限がありません" }, { status: 403 });
+  }
+  return createProduct(dealId, data);
+}
+
+async function createProduct(dealId: string, data: z.infer<typeof createSchema>) {
+  const tenant = currentTenant() ?? await getRequestTenant();
+  if (data.monthlyContract && (data.productName !== SALES_SUPPORT || tenant?.code !== "reagey")) {
+    return NextResponse.json({ error: "リージーの営業支援で指定してください" }, { status: 400 });
+  }
   const deal = await prisma.deal.findUnique({
     where: { id: dealId },
     select: { id: true, deletedAt: true },
@@ -79,6 +94,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
       planProposals: data.planProposals ?? [],
       probability: finalProbability,
       amount: data.amount ?? null,
+      ...(data.monthlyContract ? contractPrice(data.monthlyContract) : {}),
       yomiStatus: finalYomi,
       ownerUserId: data.ownerUserId ?? null,
       notes: data.notes ?? null,
@@ -108,7 +124,6 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   let paymentSync: Awaited<ReturnType<typeof syncWonProductToPayments>> | null = null;
   if (isWonYomi(created.yomiStatus)) {
     try {
-      const tenant = await getRequestTenant();
       if (!tenant || tenant.crossTenant) throw new Error("入金同期用のテナントを特定できません");
       paymentSync = await runWithTenant(tenant, () => syncWonProductToPayments(prisma, created.id));
     } catch (e) {

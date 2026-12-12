@@ -218,6 +218,7 @@ export default async function DealDetailPage({
         <div className="p-6 grid grid-cols-1 xl:grid-cols-12 gap-4">
           <div className="xl:col-span-7 space-y-4">
             <DealProductsPanel
+              salesTenantId={tenantCtx?.code === "reagey" ? tenantCtx.tenantId : null}
               dealId={deal.id}
               initial={deal.products.map((p) => ({
                 id: p.id,
@@ -227,6 +228,9 @@ export default async function DealDetailPage({
                 planProposals: p.planProposals,
                 probability: p.probability,
                 amount: p.amount,
+                monthlyFee: p.monthlyFee,
+                contractMonths: p.contractMonths,
+                contractStartMonth: p.contractStartMonth,
                 yomiStatus: p.yomiStatus,
                 ownerUserId: p.ownerUserId,
                 notes: p.notes,
