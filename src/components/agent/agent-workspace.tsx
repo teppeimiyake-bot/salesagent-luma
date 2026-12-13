@@ -255,9 +255,11 @@ function formatEta(seconds: number) {
 export function AgentWorkspace({
   proxyConfigured,
   isAdmin,
+  showMsCases,
 }: {
   proxyConfigured: boolean;
   isAdmin: boolean;
+  showMsCases: boolean;
 }) {
   const [tab, setTab] = useState<Tab>("workspace");
   const [running, setRunning] = useState(false);
@@ -291,7 +293,7 @@ export function AgentWorkspace({
     <div className="flex h-full flex-col bg-[#fafafa]">
       {/* ヘッダー：タイトル + セグメントタブ */}
       <header className="shrink-0 border-b border-zinc-200/80 bg-white/90 backdrop-blur-xl">
-        <div className="flex items-center justify-between gap-4 px-6 py-3">
+        <div className="flex flex-wrap items-center justify-between gap-4 px-6 py-3">
           <div className="flex min-w-0 items-center gap-3">
             <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-zinc-900 shadow-sm">
               <Bot className="h-5 w-5 text-white" />
@@ -345,6 +347,9 @@ export function AgentWorkspace({
             })}
           </div>
 
+          {showMsCases && <a href="/ms-outreach/cases" target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 text-[13px] font-medium underline underline-offset-4">
+            MS案件管理<ExternalLink className="h-3 w-3" />
+          </a>}
           {/* 営業台帳（GAS組込済み）を新タブで開く */}
           <a
             href={LEDGER_SHEET_URL}

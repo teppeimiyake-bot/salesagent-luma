@@ -1209,6 +1209,39 @@ enum SnsPlatform {
 // ルート: /ms-outreach
 // ============================================================
 
+// 案件台帳。既存のワーカー別週次集計と独立して管理する。
+model MsCaseOffice {
+  tenantId String @default("") @map("tenant_id")
+  name     String
+  cases    MsOutreachCase[]
+
+  @@id([tenantId, name])
+  @@map("ms_case_offices")
+}
+
+model MsOutreachCase {
+  id        String    @id @default(uuid())
+  tenantId  String    @default("") @map("tenant_id")
+  number    Int
+  kind      String
+  office    String?
+  officeEntry MsCaseOffice? @relation(fields: [tenantId, office], references: [tenantId, name], onDelete: NoAction, onUpdate: NoAction)
+  requested DateTime? @db.Date
+  delivery  DateTime? @db.Date
+  quantity  Int?
+  sent      Int?
+  sheet     String?
+  delivered Boolean   @default(false)
+  invoiced  Boolean   @default(false)
+  notes     String    @default("")
+  version   Int       @default(1)
+  createdAt DateTime  @default(now()) @map("created_at")
+
+  @@unique([tenantId, number])
+  @@index([tenantId, delivery])
+  @@map("ms_outreach_cases")
+}
+
 // 送付代行ワーカーのマスタ（既存 User とは紐付けない独立マスタ）
 model MsWorker {
   id        String   @id @default(uuid())

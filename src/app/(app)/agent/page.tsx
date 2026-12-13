@@ -7,6 +7,7 @@
 import { getSession, getCurrentPermission, hasPermission } from "@/lib/auth";
 import { redirect } from "next/navigation";
 import { AgentWorkspace } from "@/components/agent/agent-workspace";
+import { getRequestTenant } from "@/lib/tenant-context";
 
 export const dynamic = "force-dynamic";
 
@@ -18,5 +19,6 @@ export default async function AgentPage() {
   const isAdmin = hasPermission(perm, "admin");
   const proxyConfigured = Boolean(process.env.AGENT_PROXY_URL);
 
-  return <AgentWorkspace proxyConfigured={proxyConfigured} isAdmin={isAdmin} />;
+  const tenant = await getRequestTenant();
+  return <AgentWorkspace proxyConfigured={proxyConfigured} isAdmin={isAdmin} showMsCases={tenant?.code === "luma"} />;
 }

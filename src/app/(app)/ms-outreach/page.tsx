@@ -1,10 +1,12 @@
 import { Header } from "@/components/layout/header";
+import Link from "next/link";
+import { buttonVariants } from "@/components/ui/button";
 import { YearTabs } from "@/components/kpi/year-tabs";
 import { QuarterTabs } from "@/components/ms-outreach/quarter-tabs";
 import { MsOutreachBoard } from "@/components/ms-outreach/ms-outreach-board";
 import { prisma } from "@/lib/db";
 import { getSession, hasPermission } from "@/lib/auth";
-import { getFiscalStartMonth } from "@/lib/tenant-context";
+import { getFiscalStartMonth, getRequestTenant } from "@/lib/tenant-context";
 import {
   getFiscalYear,
   getFiscalQuarter,
@@ -39,6 +41,7 @@ export default async function MsOutreachPage({
   const isAdmin = hasPermission(me?.permission, "admin"); // ワーカー追加・KPI目標編集
 
   const sp = await searchParams;
+  const tenant = await getRequestTenant();
   // 会計年度の開始月は会社ごとに異なる（Luma=6月 / リージー=1月）
   const startMonth = await getFiscalStartMonth();
   const currentFy = getFiscalYear(startMonth);
@@ -74,6 +77,7 @@ export default async function MsOutreachPage({
     <>
       <Header
         title="MS送付状況"
+        right={tenant?.code === "luma" && <Link href="/ms-outreach/cases" prefetch={false} className={buttonVariants({ variant: "outline", size: "sm" })}>MS案件管理</Link>}
         subtitle={`アウトリーチ送付・アポ獲得KPI｜${fyDisplayLabel(startMonth, fy)} ${quarter}Q`}
       />
       <div className="px-8 py-3 border-b border-zinc-200 bg-white space-y-2">
